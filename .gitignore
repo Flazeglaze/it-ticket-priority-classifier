@@ -1,0 +1,7 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Raw data (re-download with src/download_data.py)
+data/raw/*.parquet
