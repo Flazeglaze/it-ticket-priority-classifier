@@ -1,0 +1,108 @@
+"""Week 1: explore the ticket dataset and print a summary."""
+
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parent.parent
+RAW_DIR = ROOT / "data" / "raw"
+REPORTS_DIR = ROOT / "reports"
+SPLITS = ("train", "validation", "test")
+PRIORITY_ORDER = ["Low", "Medium", "High", "Critical"]
+URGENT_WORDS = ["urgent", "asap", "immediately", "emergency", "outage", "down", "critical"]
+
+
+def load() -> dict[str, pd.DataFrame]:
+    data = {}
+    for split in SPLITS:
+        path = RAW_DIR / f"{split}.parquet"
+        if not path.exists():
+            raise SystemExit(f"Missing {path}. Run src/download_data.py first.")
+        data[split] = pd.read_parquet(path)
+    return data
+
+
+def main() -> None:
+    data = load()
+    REPORTS_DIR.mkdir(exist_ok=True)
+
+    print("=" * 60)
+    print("1. SHAPE")
+    for split, df in data.items():
+        print(f"  {split:10s} {df.shape[0]:5d} rows, {df.shape[1]} columns")
+    print("  columns:", list(data["train"].columns))
+
+    print("=" * 60)
+    print("2. MISSING VALUES (train)")
+    print(data["train"].isna().sum().to_string())
+
+    print("=" * 60)
+    print("3. PRIORITY COUNTS")
+    for split, df in data.items():
+        counts = df["priority"].value_counts().reindex(PRIORITY_ORDER, fill_value=0)
+        pct = (counts / len(df) * 100).round(1)
+        print(f"  {split}:")
+        for label in PRIORITY_ORDER:
+            print(f"    {label:9s} {counts[label]:5d}  ({pct[label]:.1f}%)")
+
+    train = data["train"]
+    urgent = train["priority"].isin(["High", "Critical"])
+    print(f"  binary label (train): urgent {urgent.sum()} vs not urgent {(~urgent).sum()}")
+
+    print("=" * 60)
+    print("4. DUPLICATES (train)")
+    print("  duplicate subject+body rows:", train.duplicated(subset=["subject", "body"]).sum())
+    print("  duplicate subject only rows:", train.duplicated(subset=["subject"]).sum())
+
+    print("=" * 60)
+    print("5. TEXT LENGTH IN WORDS (train, median / max)")
+    for col in ("subject", "body"):
+        w = train[col].str.split().str.len()
+        print(f"  {col:9s} median {w.median():.0f}  max {w.max():.0f}")
+
+    print("=" * 60)
+    print("6. URGENT-WORD CHECK (train, share of tickets with a word in subject+body)")
+    text = (train["subject"] + " " + train["body"]).str.lower()
+    has_word = text.apply(lambda t: any(word in t for word in URGENT_WORDS))
+    labels = pd.Categorical(train["priority"], categories=PRIORITY_ORDER)
+    print(pd.crosstab(has_word, labels))
+    print("  If urgent tickets often use these words, the model can learn from text.")
+
+    leak = train["subject"].str.contains(r"(?i)priority|critical|urgent", regex=True) | train[
+        "body"
+    ].str.contains(r"(?i)priority|critical|urgent", regex=True)
+    print("  label-word leak (subject or body says priority/critical/urgent):", int(leak.sum()), "tickets")
+    if leak.any():
+        example = train.loc[leak, ["subject", "priority"]].head(3)
+        for _, row in example.iterrows():
+            print(f"    {row['priority']:9s} | {row['subject']}")
+
+    print("=" * 60)
+    print("7. SOURCE (train)")
+    print(train["source"].value_counts().to_string())
+
+    print("=" * 60)
+    print("8. SAMPLE TICKETS")
+    for label in PRIORITY_ORDER:
+        row = train[train["priority"] == label].iloc[0]
+        print(f"--- {label} ---")
+        print("subject:", row["subject"])
+        print("body:", row["body"][:300].replace("\n", " "))
+
+    counts = train["priority"].value_counts().reindex(PRIORITY_ORDER, fill_value=0)
+    counts.plot(kind="bar", color=["#6aa84f", "#f1c232", "#e69138", "#cc0000"])
+    plt.title("Priority counts (train)")
+    plt.xlabel("Priority")
+    plt.ylabel("Tickets")
+    plt.tight_layout()
+    chart = REPORTS_DIR / "priority_counts.png"
+    plt.savefig(chart)
+    print(f"\nChart saved to {chart}")
+
+
+if __name__ == "__main__":
+    main()
