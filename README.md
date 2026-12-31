@@ -1,49 +1,84 @@
-# Project 1 — IT Ticket Priority Classifier
+# IT Ticket Priority Classifier
 
-Predict the priority of an IT helpdesk ticket from its subject and body text.
+Predict whether an IT helpdesk ticket is urgent from its subject and body text.
 
-This is week 1 of the project: understand the data and write down the questions
-the model must answer.
+![Train tickets by priority](reports/priority_counts.png)
+
+## Overview
+
+The model reads a ticket's subject and body, then predicts if the ticket needs
+urgent action. This repository is the Week 1 stage of a four-week build: the
+data is explored and the findings are written down. Weeks 2–4 add the model, a
+web API, a small web page, and the final results.
 
 ## Dataset
 
-- Name: IT Ticket Triage (synthetic)
-- Source: https://huggingface.co/datasets/shreyabatra6/it-ticket-triage
-- License: Apache-2.0
-- Size: 3,996 tickets (train 3,218, validation 374, test 404)
-- Columns: `id`, `subject`, `body`, `category`, `priority`, `source`, `template_id`
-- Label: `priority` — one of Low, Medium, High, Critical
-- Note: every ticket is synthetic (generated from templates and checked by hand).
-  No real customer data is in it. Say this in your resume and in interviews.
+| Item | Value |
+|---|---|
+| Name | IT Ticket Triage (synthetic) |
+| Source | [Hugging Face — shreyabatra6/it-ticket-triage](https://huggingface.co/datasets/shreyabatra6/it-ticket-triage) |
+| License | Apache-2.0 |
+| Size | 3,996 tickets: train 3,218, validation 374, test 404 |
+| Columns | `id`, `subject`, `body`, `category`, `priority`, `source`, `template_id` |
+| Label | `priority`: Low, Medium, High, Critical |
 
-## Goal
+**Note:** every ticket is synthetic, built from hand-written templates. No real
+user or company data is in it. State this on your resume and in interviews.
 
-Train a model that reads a ticket and predicts if it is urgent.
-Week 1 picks the label. For the first version, use binary labels:
-`urgent = High or Critical`, `not urgent = Low or Medium`.
-You can try all four classes later as a stretch goal.
+## Label
 
-## Folder layout
+Binary label for the first model:
+
+- **urgent**: High or Critical
+- **not urgent**: Low or Medium
+
+Train split: 1,274 urgent vs 1,944 not urgent.
+
+## Week 1 findings
+
+- No missing values and no duplicate subject+body rows.
+- 2,048 tickets share a subject with another ticket (templates reuse subjects),
+  so the model uses subject + body as input.
+- Priority counts:
+
+| Priority | Train | Validation | Test |
+|---|---:|---:|---:|
+| Low | 725 | 86 | 91 |
+| Medium | 1,219 | 143 | 160 |
+| High | 927 | 107 | 115 |
+| Critical | 347 | 38 | 38 |
+
+- **Label-word leak:** 487 of 3,218 train tickets (15.1%) contain "priority",
+  "critical", or "urgent" in the text. These words are common in urgent tickets
+  (Critical 51%, High 29%, Medium 19%, Low 17%). Plan: strip these words,
+  retrain, and compare scores in Week 2–3.
+- Full notes: [docs/week1_notes.md](docs/week1_notes.md)
+- Text summary and bar chart: [reports/priority_summary.md](reports/priority_summary.md)
+
+## Project structure
 
 ```
-project-1-ticket-triage/
+.
 ├── README.md
 ├── requirements.txt
 ├── .gitignore
 ├── data/
-│   └── raw/              # downloaded parquet files (not in git)
+│   └── raw/                  # downloaded parquet files (not in git)
 ├── src/
-│   ├── download_data.py  # downloads the dataset
-│   └── explore.py        # week 1: prints a data summary and saves a chart
-├── reports/              # priority_counts.png (chart) and priority_summary.md (text summary)
+│   ├── download_data.py      # downloads the dataset
+│   └── explore.py            # prints data summary, saves chart and text report
+├── reports/
+│   ├── priority_counts.png   # train priority counts chart
+│   └── priority_summary.md   # text chart and week 1 numbers
 └── docs/
-    └── week1_notes.md    # fill this in during week 1
+    └── week1_notes.md        # questions, label choice, leak check
 ```
 
-## Setup
+## Getting started
 
 ```bash
-cd project-1-ticket-triage
+git clone https://github.com/Flazeglaze/it-ticket-priority-classifier.git
+cd it-ticket-priority-classifier
 python3 -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
@@ -51,15 +86,30 @@ python src/download_data.py
 python src/explore.py
 ```
 
-## Week 1 tasks
+`explore.py` prints the data summary and saves both files in `reports/`.
 
-1. Run `download_data.py` and `explore.py`.
-2. Read the output. Fill in `docs/week1_notes.md`.
-3. Write down 3 questions the model must answer.
-4. Pick the label: urgent (High + Critical) vs not urgent (Low + Medium).
-5. Write one sentence on the known weakness of this data (it is synthetic).
+## Plan (Weeks 1–4)
 
-## Resume line (update the result later)
+| Week | Task | Status |
+|---|---|---|
+| 1 | Explore data, pick label, log findings | Done |
+| 2 | Train two simple models, compare on validation | Next |
+| 3 | Build the web API and a small web page | Planned |
+| 4 | Add tests, deploy, write results | Planned |
+
+## Results
+
+Filled in after Week 4.
+
+| Metric | Value |
+|---|---|
+| Test accuracy | TBD |
+| Test F1 (urgent) | TBD |
+| Live link | TBD |
+
+## Resume line
+
+Update the numbers after Week 4.
 
 > IT Ticket Priority Classifier — Python, scikit-learn, FastAPI — trained a model
 > on 3,900+ IT helpdesk tickets to flag urgent tickets; reached XX% accuracy on

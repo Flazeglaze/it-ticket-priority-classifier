@@ -7,6 +7,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW_DIR = ROOT / "data" / "raw"
@@ -24,6 +25,34 @@ def load() -> dict[str, pd.DataFrame]:
             raise SystemExit(f"Missing {path}. Run src/download_data.py first.")
         data[split] = pd.read_parquet(path)
     return data
+
+
+def save_chart(data: dict[str, pd.DataFrame]) -> Path:
+    """Save a small, clean bar chart of the train priority counts."""
+    train = data["train"]
+    counts = train["priority"].value_counts().reindex(PRIORITY_ORDER, fill_value=0)
+    colors = ["#2e7d32", "#f9a825", "#ef6c00", "#c62828"]
+
+    fig, ax = plt.subplots(figsize=(6, 3.6), dpi=100)
+    bars = ax.bar(counts.index, counts.values, color=colors, width=0.62)
+    ax.set_title("Train tickets by priority", fontsize=11, pad=8)
+    ax.set_ylabel("Tickets", fontsize=9)
+    ax.tick_params(labelsize=8)
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.grid(axis="y", alpha=0.25, linewidth=0.6)
+    ax.set_axisbelow(True)
+    ax.bar_label(bars, fontsize=8, padding=2)
+    fig.tight_layout()
+
+    chart = REPORTS_DIR / "priority_counts.png"
+    fig.savefig(chart)
+    plt.close(fig)
+
+    # Reduce to 32 colors so the file stays small enough for Git.
+    img = Image.open(chart).convert("RGB")
+    img = img.convert("P", palette=Image.Palette.ADAPTIVE, colors=32)
+    img.save(chart, optimize=True)
+    return chart
 
 
 def save_text_summary(data: dict[str, pd.DataFrame]) -> Path:
@@ -145,14 +174,7 @@ def main() -> None:
         print("subject:", row["subject"])
         print("body:", row["body"][:300].replace("\n", " "))
 
-    counts = train["priority"].value_counts().reindex(PRIORITY_ORDER, fill_value=0)
-    counts.plot(kind="bar", color=["#6aa84f", "#f1c232", "#e69138", "#cc0000"])
-    plt.title("Priority counts (train)")
-    plt.xlabel("Priority")
-    plt.ylabel("Tickets")
-    plt.tight_layout()
-    chart = REPORTS_DIR / "priority_counts.png"
-    plt.savefig(chart)
+    chart = save_chart(data)
     print(f"\nChart saved to {chart}")
 
     summary = save_text_summary(data)
