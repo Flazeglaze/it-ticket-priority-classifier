@@ -35,7 +35,7 @@ project-1-ticket-triage/
 ├── src/
 │   ├── download_data.py  # downloads the dataset
 │   └── explore.py        # week 1: prints a data summary and saves a chart
-├── reports/              # charts and results
+├── reports/              # priority_counts.png (chart) and priority_summary.md (text summary)
 └── docs/
     └── week1_notes.md    # fill this in during week 1
 ```

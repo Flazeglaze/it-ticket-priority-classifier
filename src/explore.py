@@ -26,6 +26,58 @@ def load() -> dict[str, pd.DataFrame]:
     return data
 
 
+def save_text_summary(data: dict[str, pd.DataFrame]) -> Path:
+    """Save a text chart and summary so the result can live in Git."""
+    train = data["train"]
+    counts = train["priority"].value_counts().reindex(PRIORITY_ORDER, fill_value=0)
+    largest = int(counts.max())
+
+    lines = [
+        "# Priority summary",
+        "",
+        "## Priority counts (train)",
+        "",
+        "| Priority | Tickets | Share | |",
+        "|---|---:|---:|---|",
+    ]
+    for label in PRIORITY_ORDER:
+        n = int(counts[label])
+        share = n / len(train) * 100
+        bar = "#" * max(1, round(30 * n / largest))
+        lines.append(f"| {label} | {n} | {share:.1f}% | `{bar}` |")
+
+    urgent = int(train["priority"].isin(["High", "Critical"]).sum())
+    lines += [
+        "",
+        "## Binary label (train)",
+        "",
+        f"- urgent (High + Critical): {urgent}",
+        f"- not urgent (Low + Medium): {len(train) - urgent}",
+        "",
+        "## Priority counts (validation and test)",
+        "",
+    ]
+    for split in ("validation", "test"):
+        c = data[split]["priority"].value_counts().reindex(PRIORITY_ORDER, fill_value=0)
+        parts = ", ".join(f"{label} {int(c[label])}" for label in PRIORITY_ORDER)
+        lines.append(f"- {split}: {parts}")
+
+    text = (train["subject"] + " " + train["body"]).str.lower()
+    leak = text.str.contains(r"priority|critical|urgent", regex=True)
+    lines += [
+        "",
+        "## Label-word leak (train)",
+        "",
+        "Tickets with priority, critical, or urgent in the subject or body:",
+        "",
+        f"- {int(leak.sum())} of {len(train)} tickets ({leak.mean() * 100:.1f}%)",
+    ]
+
+    path = REPORTS_DIR / "priority_summary.md"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
 def main() -> None:
     data = load()
     REPORTS_DIR.mkdir(exist_ok=True)
@@ -102,6 +154,9 @@ def main() -> None:
     chart = REPORTS_DIR / "priority_counts.png"
     plt.savefig(chart)
     print(f"\nChart saved to {chart}")
+
+    summary = save_text_summary(data)
+    print(f"Summary saved to {summary}")
 
 
 if __name__ == "__main__":
